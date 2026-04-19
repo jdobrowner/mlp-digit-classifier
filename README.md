@@ -34,9 +34,6 @@ data/
 ## Project Structure
 
 ```
-├── docs/                  # Course materials and documentation
-│   ├── technical_deepdive.md   # Educational deep dive (why behind every decision)
-│   └── private/           # Personal study notes (gitignored)
 ├── data/                  # Raw Kaggle CSVs (gitignored)
 ├── src/                   # Source modules
 │   ├── config.py          # Hyperparameter configuration (dataclass)
@@ -109,7 +106,4 @@ Trained locally on **MacBook Pro M1** using PyTorch's MPS (Metal Performance Sha
 | **CNN (Convolutional Neural Network)** | Our MLP flattens 28×28 images into 784 vectors, destroying spatial structure. CNNs preserve local pixel relationships via learned filters, reaching ~99.2% on MNIST (LeNet-5). The 4↔9 confusion in our model is a direct consequence of lost spatial info. |
 | **Data augmentation** | Random rotations (±10°), translations, and elastic deformations expand the effective training set. Would specifically help with the 4↔9 and 3↔5 confusion patterns visible in our confusion matrix. |
 | **Learning rate scheduling** | `ReduceLROnPlateau` or cosine annealing starts with faster learning, then fine-tunes. Our sweep showed lr is the most sensitive hyperparameter — scheduling adapts it automatically. |
-| **Batch normalization** | Normalizes activations between layers, stabilizing training and enabling higher learning rates. Often improves both training speed and final accuracy. |
-| **Ensemble methods** | Average predictions from 3–5 models trained with different seeds. Reduces variance and typically adds 0.3–0.5% accuracy at the cost of multiplied inference time. |
-| **Transfer learning** | Use a pretrained feature extractor (e.g., ResNet on ImageNet) and fine-tune on MNIST. Connects to the course topic of feature extraction vs. fine-tuning. |
 
