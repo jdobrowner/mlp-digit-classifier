@@ -1,5 +1,10 @@
 """Experiment configuration for MNIST MLP training.
 
+# NOTE: `from __future__ import annotations` (below) makes all type hints
+# strings that are evaluated lazily. This allows us to use modern syntax like
+# `list[int]` on Python 3.9, which otherwise only supports `List[int]` from
+# the typing module. This is a common compatibility pattern.
+
 This module defines the ExperimentConfig dataclass, which serves as the single
 source of truth for all hyperparameters in a training run. By centralizing
 configuration here, we achieve two course objectives:
@@ -18,6 +23,8 @@ Design Decision: Why dataclasses instead of YAML/JSON config files?
     parsing dependency. For larger projects, you'd reach for Hydra or
     LightningCLI.
 """
+
+from __future__ import annotations
 
 from dataclasses import dataclass, field
 
