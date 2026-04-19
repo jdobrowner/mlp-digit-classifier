@@ -181,7 +181,75 @@ We encountered a runtime error with `str | None` type hint syntax (a Python 3.10
 
 ## Phase 3: Model Architecture
 
-*To be completed after Phase 3 implementation.*
+### The Dynamic MLP
+
+Our `MNISTClassifier` in `src/model.py` builds the network dynamically from a `hidden_layers` list. This is a key design decision — instead of hardcoding layers, we construct them in a loop:
+
+```python
+layers = []
+in_features = 784  # MNIST input
+
+for out_features in hidden_layers:  # e.g., [512, 256]
+    layers.append(nn.Linear(in_features, out_features))
+    layers.append(get_activation(activation))
+    layers.append(nn.Dropout(p=dropout))
+    in_features = out_features
+
+layers.append(nn.Linear(in_features, 10))  # Output layer
+self.network = nn.Sequential(*layers)
+```
+
+**Why this matters:** Changing the architecture from `[512, 256]` to `[1024, 512, 256, 128]` is just changing a list — no code modifications. This makes Phase 5's architecture experiments trivial.
+
+### Why `nn.Sequential`?
+
+`nn.Sequential` chains layers into a single callable. When you call `self.network(x)`, it passes `x` through each layer in order. The alternative — storing each layer separately and calling them manually in `forward()` — works but is more error-prone (you might forget a layer or call them in the wrong order).
+
+### Loss Functions: CrossEntropyLoss vs NLLLoss
+
+The course teaches both, so we support both:
+
+| Loss | What it expects | How it works |
+|---|---|---|
+| `CrossEntropyLoss` | Raw logits (no Softmax) | Internally applies LogSoftmax + NLLLoss in a numerically stable way |
+| `NLLLoss` | Log-probabilities (needs LogSoftmax) | Just the negative log-likelihood part |
+
+We default to `CrossEntropyLoss` because it's simpler (no extra layer needed) and numerically stabler. The `NLLLoss` option adds `nn.LogSoftmax(dim=1)` as the final network layer, producing log-probabilities that NLLLoss expects.
+
+**Why not add Softmax + CrossEntropyLoss?** That would apply Softmax *twice* (once explicitly, once inside CrossEntropyLoss). The math still works but causes numerical issues — log(softmax(softmax(x))) loses precision.
+
+### The Training/Validation/Test Step Pattern
+
+All three steps follow the same structure — forward pass, loss, accuracy — but differ in what Lightning does behind the scenes:
+
+| Step | Gradients | Dropout | Purpose |
+|---|---|---|---|
+| `training_step` | ✅ Computed | ✅ Active (random neurons disabled) | Learn from data |
+| `validation_step` | ❌ No gradients (`torch.no_grad`) | ❌ Off (all neurons active) | Monitor overfitting, guide early stopping |
+| `test_step` | ❌ No gradients | ❌ Off | Final evaluation on held-out data |
+
+Lightning handles `model.train()` / `model.eval()` switching automatically — you never call these manually.
+
+### Accuracy via torchmetrics
+
+We use `torchmetrics.functional.accuracy` instead of computing accuracy manually. This is preferred because:
+1. It handles edge cases (empty batches, distributed aggregation)
+2. The `task="multiclass"` parameter ensures correct computation for multi-class problems
+3. It's the Lightning ecosystem's standard metrics library
+
+### Parameter Counting
+
+Our default model `[512, 256]` has **535,818 trainable parameters**:
+
+```
+Linear(784 → 512):  784 × 512 + 512 = 401,920  (weights + biases)
+Linear(512 → 256):  512 × 256 + 256 = 131,328
+Linear(256 → 10):   256 × 10  + 10  =   2,570
+                                        ───────
+                                Total: 535,818
+```
+
+For context, this is a tiny model by modern standards. GPT-3 has 175 billion parameters. But for MNIST (28×28 grayscale images), half a million parameters is more than enough — the dataset is small and the patterns are simple.
 
 ---
 
