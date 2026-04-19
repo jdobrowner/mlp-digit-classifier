@@ -6,17 +6,17 @@ This document is a living educational reference that explains **what** we built,
 
 ## Table of Contents
 
-- [Phase 1: Environment & Project Scaffolding](#phase-1-environment--project-scaffolding)
-- [Phase 2: Data Loading & Cleaning](#phase-2-data-loading--cleaning)
-- [Phase 3: Model Architecture](#phase-3-model-architecture)
-- [Phase 4: Training Infrastructure](#phase-4-training-infrastructure)
-- [Phase 5: Experiment Sweep](#phase-5-experiment-sweep)
-- [Phase 6: Evaluation & Submission](#phase-6-evaluation--submission)
-- [Phase 7: Analysis & Improvement Suggestions](#phase-7-analysis--improvement-suggestions)
+- [Environment & Project Scaffolding](#environment--project-scaffolding)
+- [Data Loading & Cleaning](#data-loading--cleaning)
+- [Model Architecture](#model-architecture)
+- [Training Infrastructure](#training-infrastructure)
+- [Experiment Sweep](#experiment-sweep)
+- [Evaluation & Submission](#evaluation--submission)
+- [Analysis & Improvement Suggestions](#analysis--improvement-suggestions)
 
 ---
 
-## Phase 1: Environment & Project Scaffolding
+## Environment & Project Scaffolding
 
 ### Why a Multi-File Python Project?
 
@@ -106,7 +106,7 @@ This separation prevents circular imports and makes the dependency graph clear: 
 
 ---
 
-## Phase 2: Data Loading & Cleaning
+## Data Loading & Cleaning
 
 ### The DataModule Pattern
 
@@ -179,7 +179,7 @@ We encountered a runtime error with `str | None` type hint syntax (a Python 3.10
 
 ---
 
-## Phase 3: Model Architecture
+## Model Architecture
 
 ### The Dynamic MLP
 
@@ -253,7 +253,7 @@ For context, this is a tiny model by modern standards. GPT-3 has 175 billion par
 
 ---
 
-## Phase 4: Training Infrastructure
+## Training Infrastructure
 
 ### The Training Orchestration
 
@@ -347,7 +347,7 @@ Quick 3-epoch verification confirmed the pipeline works end-to-end on MPS:
 
 ---
 
-## Phase 5: Experiment Sweep
+## Experiment Sweep
 
 ### The OFAT Strategy
 
@@ -468,7 +468,7 @@ Note: OFAT tested each factor independently. Combining winners may or may not st
 
 ---
 
-## Phase 6: Evaluation & Submission
+## Evaluation & Submission
 
 ### The Champion Configuration
 
@@ -547,7 +547,7 @@ The evaluation script generates `outputs/submission.csv` with predictions for al
 
 ---
 
-## Phase 7: Analysis & Improvement Suggestions
+## Analysis & Improvement Suggestions
 
 The course requires "suggestions on how to improve the model further." These are grounded in our actual results — each suggestion addresses a specific limitation we observed.
 
