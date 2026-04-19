@@ -75,10 +75,41 @@ python scripts/evaluate.py
 tensorboard --logdir outputs/lightning_logs
 ```
 
+## Results
+
+| Model | Test Accuracy | Test Loss | Epochs | Parameters |
+|-------|:------------:|:---------:|:------:|:----------:|
+| Baseline (Adam, [512,256], dropout=0.2) | 96.94% | 0.1058 | 12 | 535,818 |
+| Best OFAT experiment (`wd_1e-4`) | **97.49%** | 0.0859 | 18 | 535,818 |
+| Champion (combined best settings) | 97.10% | 0.1031 | 19 | 567,434 |
+
+### Experiment Sweep (27 experiments, 36.6 minutes on MPS)
+
+Tested 8 hyperparameter dimensions using a one-factor-at-a-time (OFAT) strategy:
+
+- **Optimizers:** Adam/AdamW tied (96.94%), SGD lagged (96.06%) with baseline lr
+- **Learning rates:** 1e-3 optimal; 1e-2 too aggressive, 1e-4 too slow
+- **Batch sizes:** Larger batches (128, 256) improved accuracy + training speed
+- **Activations:** ReLU, LeakyReLU, ELU nearly identical; Tanh worst
+- **Dropout:** 0.5 best (97.32%) — baseline model slightly overfits
+- **Architectures:** [512, 256, 128] matched best (97.35%)
+- **Loss functions:** CrossEntropyLoss ≡ NLLLoss (identical results)
+- **Weight decay:** 1e-4 produced the best single result (97.49%)
+
+Full analysis: [docs/technical_deepdive.md](docs/technical_deepdive.md)
+
 ## Hardware
 
 Trained locally on **MacBook Pro M1** using PyTorch's MPS (Metal Performance Shaders) GPU backend.
 
 ## Improvement Suggestions
 
-*To be completed after experimentation — see [docs/technical_deepdive.md](docs/technical_deepdive.md) for full analysis.*
+| Suggestion | Rationale |
+|-----------|-----------|
+| **CNN (Convolutional Neural Network)** | Our MLP flattens 28×28 images into 784 vectors, destroying spatial structure. CNNs preserve local pixel relationships via learned filters, reaching ~99.2% on MNIST (LeNet-5). The 4↔9 confusion in our model is a direct consequence of lost spatial info. |
+| **Data augmentation** | Random rotations (±10°), translations, and elastic deformations expand the effective training set. Would specifically help with the 4↔9 and 3↔5 confusion patterns visible in our confusion matrix. |
+| **Learning rate scheduling** | `ReduceLROnPlateau` or cosine annealing starts with faster learning, then fine-tunes. Our sweep showed lr is the most sensitive hyperparameter — scheduling adapts it automatically. |
+| **Batch normalization** | Normalizes activations between layers, stabilizing training and enabling higher learning rates. Often improves both training speed and final accuracy. |
+| **Ensemble methods** | Average predictions from 3–5 models trained with different seeds. Reduces variance and typically adds 0.3–0.5% accuracy at the cost of multiplied inference time. |
+| **Transfer learning** | Use a pretrained feature extractor (e.g., ResNet on ImageNet) and fine-tune on MNIST. Connects to the course topic of feature extraction vs. fine-tuning. |
+

@@ -257,3 +257,73 @@ def get_predictions(
             all_labels.append(y.numpy())
 
     return np.concatenate(all_labels), np.concatenate(all_preds)
+
+
+def plot_misclassifications(
+    X: np.ndarray,
+    y_true: np.ndarray,
+    y_pred: np.ndarray,
+    experiment_name: str,
+    n: int = 25,
+    save_dir: str = "outputs/figures",
+) -> str:
+    """Plot a gallery of misclassified images with predicted vs actual labels.
+
+    Shows the images the model got wrong, helping identify patterns in
+    failures (e.g., does it confuse 4↔9 or 3↔8?).
+
+    Args:
+        X: Feature matrix, shape (N, 784) — flattened pixel values in [0, 1].
+        y_true: Ground truth labels, shape (N,).
+        y_pred: Predicted labels, shape (N,).
+        experiment_name: Name for the figure title and filename.
+        n: Maximum number of misclassified images to show.
+        save_dir: Directory to save the figure.
+
+    Returns:
+        Path to the saved figure.
+    """
+    # Find misclassified indices
+    wrong = np.where(y_true != y_pred)[0]
+    if len(wrong) == 0:
+        print("  No misclassifications found!")
+        return ""
+
+    # Sample up to n misclassifications
+    n_show = min(n, len(wrong))
+    indices = wrong[:n_show]
+
+    # Grid layout
+    cols = 5
+    rows = (n_show + cols - 1) // cols
+    fig, axes = plt.subplots(rows, cols, figsize=(cols * 2.2, rows * 2.5))
+    if rows == 1:
+        axes = axes.reshape(1, -1)
+
+    for i, ax in enumerate(axes.flat):
+        if i < n_show:
+            idx = indices[i]
+            img = X[idx].reshape(28, 28)
+            ax.imshow(img, cmap="gray")
+            ax.set_title(
+                f"True: {y_true[idx]}  Pred: {y_pred[idx]}",
+                fontsize=9,
+                color="red",
+                fontweight="bold",
+            )
+        ax.axis("off")
+
+    fig.suptitle(
+        f"Misclassified Images — {experiment_name}\n"
+        f"({len(wrong)} total errors, showing {n_show})",
+        fontsize=13,
+        y=1.02,
+    )
+    plt.tight_layout()
+
+    os.makedirs(save_dir, exist_ok=True)
+    filepath = os.path.join(save_dir, f"misclassifications_{experiment_name}.png")
+    fig.savefig(filepath, bbox_inches="tight")
+    plt.close(fig)
+    print(f"  Saved misclassification gallery: {filepath}")
+    return filepath
