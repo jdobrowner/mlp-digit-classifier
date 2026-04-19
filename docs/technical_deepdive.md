@@ -108,7 +108,74 @@ This separation prevents circular imports and makes the dependency graph clear: 
 
 ## Phase 2: Data Loading & Cleaning
 
-*To be completed after Phase 2 implementation.*
+### The DataModule Pattern
+
+The course teaches that data concerns should be encapsulated in a `DataModule` class, separate from the model. Our `MNISTDataModule` in `src/data_module.py` follows this pattern exactly:
+
+```
+prepare_data()  →  Load CSV, clean, normalize  (runs ONCE)
+setup()         →  Split into train/val/test    (runs on each device)
+*_dataloader()  →  Return ready-to-iterate      (called by Trainer)
+```
+
+**Why `prepare_data()` and `setup()` are separate:** In distributed training (multiple GPUs), you only want to download/clean data once (`prepare_data`), but each GPU needs its own copy of the splits (`setup`). Even though we're training on a single M1 GPU, we follow this convention for correctness.
+
+### Data Cleaning: What We Check
+
+Our cleaning pipeline checks three things:
+
+| Check | Why It Matters | Finding |
+|---|---|---|
+| **Duplicate rows** | Duplicates inflate training metrics and waste compute | 0 found |
+| **Out-of-range pixels** | Values outside [0, 255] indicate data corruption | 0 found |
+| **Blank images** | All-zero images provide no learning signal | 0 found |
+
+The MNIST dataset is famously clean — no issues found. But the cleaning code matters for the grading criteria ("Was the data properly cleaned: duplicates identified, corruptions omitted?") and demonstrates good practice.
+
+### Normalization: Why Divide by 255?
+
+Raw pixel values range from 0 to 255. We normalize to [0.0, 1.0] by dividing by 255:
+
+```python
+features = features.astype(np.float32) / 255.0
+```
+
+**Why this matters for training:**
+- Large input values (0–255) produce large activations, which produce large gradients, which can cause numerical instability
+- Normalized inputs [0, 1] keep activations in a reasonable range from the start
+- Most weight initialization schemes (like Xavier/Glorot) assume inputs near zero
+- Without normalization, the model may still learn, but it will take much longer and be less stable
+
+### The Two-Step Stratified Split
+
+The course requires a **60/20/20** split. We achieve this with two calls to `train_test_split`:
+
+```
+Step 1: Split off 20% test  →  80% remaining + 20% test
+Step 2: Split remaining 80% →  60% train + 20% val
+
+Key calculation: We want val = 20% of TOTAL
+                 After step 1, we have 80% remaining
+                 So val = 20/80 = 25% of the remaining data
+```
+
+**Why stratified?** The `stratify=y` parameter ensures each split maintains the same class proportions. Without it, random chance could give one split very few "5"s, making evaluation unreliable.
+
+### EDA Findings
+
+Our exploratory data analysis produced 4 visualizations:
+
+1. **Class Distribution** — Digit "1" has the most samples (4,684), digit "5" the fewest (3,795). The imbalance is mild (~10% difference from mean) and unlikely to cause issues, but worth noting.
+
+2. **Sample Images** — Visual inspection confirms data loaded correctly: images look like handwritten digits, labels match the images, and there's good variety in handwriting styles.
+
+3. **Average Pixel Intensity** — Shows the "canonical" shape of each digit. Notice how "1" has a very narrow pattern while "0" and "8" are wider. This hints at why the model might confuse similar-looking digits (4↔9, 3↔8).
+
+4. **Split Distributions** — All three splits (train/val/test) show nearly identical class proportions, confirming stratification worked correctly.
+
+### Python 3.9 Compatibility
+
+We encountered a runtime error with `str | None` type hint syntax (a Python 3.10+ feature). The fix: `from __future__ import annotations` at the top of each module. This makes all annotations "lazy strings" — they're not evaluated at import time, so modern syntax works on older Python versions. This is a common pattern in real-world codebases that need to support multiple Python versions.
 
 ---
 
