@@ -255,7 +255,95 @@ For context, this is a tiny model by modern standards. GPT-3 has 175 billion par
 
 ## Phase 4: Training Infrastructure
 
-*To be completed after Phase 4 implementation.*
+### The Training Orchestration
+
+`scripts/train.py` is where all three Lightning pillars come together:
+
+```
+ExperimentConfig      →  parse_args() reads CLI or uses defaults
+       ↓
+MNISTDataModule       →  Created from config (batch_size, seed)
+MNISTClassifier       →  Created from config (architecture, optimizer, etc.)
+       ↓
+L.Trainer             →  Configured with callbacks + logger
+       ↓
+trainer.fit(model, dm) →  Training loop runs automatically
+trainer.test(model, dm) → Final evaluation on held-out test set
+       ↓
+results.json          →  Saved for later comparison
+```
+
+### CLI Argument Design
+
+The training script accepts any hyperparameter as a CLI argument:
+
+```bash
+python scripts/train.py --lr 0.01 --activation leaky_relu --experiment_name lr_test
+```
+
+Defaults are pulled from `ExperimentConfig()` so they stay in sync. This design means:
+- Running without arguments uses the baseline config
+- Running with `--lr 0.01` only overrides the learning rate
+- The experiment sweep script (Phase 5) can call `train()` programmatically with different configs
+
+### Trainer Configuration
+
+```python
+trainer = L.Trainer(
+    max_epochs=config.max_epochs,
+    accelerator="mps",         # M1 GPU
+    devices=1,                 # Single GPU
+    callbacks=[early_stopping, model_checkpoint],
+    logger=logger,
+    deterministic=True,        # Reproducible at slight speed cost
+)
+```
+
+Key decisions:
+- **`deterministic=True`** — Forces PyTorch to use deterministic algorithms. This ensures the same seed always produces the same results, at the cost of ~5% slower training. Essential for reproducibility.
+- **`accelerator="mps"`** — Uses the M1's Metal GPU. Lightning handles all tensor placement automatically.
+- **`devices=1`** — Single-GPU training (the M1 has one integrated GPU).
+
+### The Callback Strategy
+
+**EarlyStopping** monitors `val_loss` and stops training when improvement stalls:
+- `patience=5` means we accept up to 5 epochs of no improvement before stopping
+- `mode="min"` means lower val_loss is better
+- Without early stopping, the model would train for all 50 epochs even after converging
+
+**ModelCheckpoint** saves the best model weights:
+- `save_top_k=1` keeps only the single best checkpoint (saves disk space)
+- `monitor="val_loss"`/`mode="min"` saves the model with the lowest validation loss
+- The filename includes the epoch and val_loss for easy identification
+- After training, `trainer.test(ckpt_path="best")` loads this checkpoint for evaluation
+
+### Bug Found: Val Metrics Lost After Test
+
+During verification, we discovered that `trainer.callback_metrics` gets overwritten when `trainer.test()` runs. The fix: capture validation metrics *between* `fit()` and `test()`:
+
+```python
+# Capture BEFORE test() overwrites them
+best_val_loss = float(model_checkpoint.best_model_score or -1)
+val_acc_after_fit = float(trainer.callback_metrics.get("val_acc", -1))
+
+# Now test() can safely overwrite callback_metrics
+test_results = trainer.test(model, datamodule=dm, ckpt_path="best")
+```
+
+### Visualization Utilities
+
+`src/utils.py` provides four reusable functions:
+1. **`plot_training_curves()`** — Reads TensorBoard event files and plots loss/accuracy over epochs
+2. **`plot_confusion_matrix()`** — Heatmap showing which digits the model confuses
+3. **`plot_experiment_comparison()`** — Bar chart comparing test accuracy across experiments
+4. **`get_predictions()`** — Runs inference on a DataLoader, returns (y_true, y_pred) arrays
+
+### Baseline Results
+
+Quick 3-epoch verification confirmed the pipeline works end-to-end on MPS:
+- **Test accuracy: 96.26%** — already strong with just 3 epochs
+- **Training time: ~14 seconds** — fast enough for the full experiment sweep
+- Checkpoint saved, results JSON written, TensorBoard logs generated
 
 ---
 
